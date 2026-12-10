@@ -7,13 +7,12 @@
 %% load CO2SYS parameters
 modelParams
 p = params;
-
 makefig = 0;
 
 p.fs = 14; p.fn = 'times';
 
 %% directory
-p.diname = 'monteCarlo-tests';
+p.diname = 'monteCarlo-2000m-new';
 if ~exist(p.diname,'dir')
     mkdir(p.diname)
 end
@@ -21,7 +20,7 @@ copyfile([mfilename '.m'],[p.diname '/' mfilename '_' p.diname '.m']);
 
 %% base model parameters
 p.D = 2000; % depth
-p.Tend = 10*3600; %0.1*365*24*3600; % total run time [s]
+p.Tend = 50*365*24*3600; % total run time [s]
 
 p.mld = 60;
 p.mld_sig = 20;
@@ -31,7 +30,7 @@ p.lgkapPyc_sig = 1; % pycnocline
 p.alk0 = 2300;
 p.alk0_sig = 100;
 p.dic0 = 2000;
-p.dic0_sig = 100;
+p.dic0_sig = 25;
 p.MTA = 100*p.rho0*20; % conc*dens*depth [mol/kg * kg/m3 * m] = [mol/m2]
 p.pCO2atm = 450;
 p.pCO2atm_sig = 5;
@@ -52,7 +51,9 @@ n = 1000; % number in normal distribution
 
 pCO2atmdist = p.pCO2atm + p.pCO2atm_sig * randn(n,1);
 ALKdist = p.alk0 + p.alk0_sig * randn(n,1);
-DICdist = p.dic0 + p.dic0_sig * randn(n,1);
+pDICfit = [0.8527 72.0517]; % results from polyfit(alk,dic,2) for Revelle Factor >10, <11
+%DICdist = p.dic0 + p.dic0_sig * randn(n,1);
+DICdist = p.dic0_sig * randn(n,1);
 Tdist = p.T + p.T_sig * randn(n,1);
 Sdist = p.S + p.S_sig * randn(n,1);
 udist = p.u + p.u_sig * randn(n,1);
@@ -64,6 +65,7 @@ lgkapdist(bads) = p.lgkapUp; % don't allow the pycnocline to be more diffusive t
 MLDdist = pearsrnd(p.mld,p.mld_sig,1,4,1,n);
 bads = find(MLDdist < 10);
 MLDdist(bads) = 10; % don't allow ML to be shallower than 10m
+
 
 p.rname = 'monteCarlo_base';
 [p] = initialize1D(p,makefig);
@@ -80,14 +82,15 @@ toc
 save([p.diname '/1Dout-' p.rname '.mat'],'ALK','DIC','F','TI','tiF','ALKup','DICup','Fup','TIup','tiFup','p')
 
 
-for ii = 1:100
+for ii = 1:251
     tic 
     disp([num2str(ii) ' of ' num2str(N) ' sims'])
 
     % Uncertain values
     p.pCO2atm = pCO2atmdist(randi(n)); % uatm
     p.alk0 = ALKdist(randi(n));
-    p.dic0 = DICdist(randi(n));
+    p.dic0 = pDICfit(2)+pDICfit(1)*p.alk0 + DICdist(randi(n));
+    %    p.dic0 = DICdist(randi(n));
     p.T = Tdist(randi(n));
     p.S = Sdist(randi(n));
     p.u = udist(randi(n));
